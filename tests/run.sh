@@ -62,5 +62,11 @@ assert_contains "barra estado neutro" "⚪ –" "$(bar_line "$out")"
 assert_contains "dica de login" "Faça login no Claude Code" "$out"
 
 echo
+echo "== caso deps ausentes (motor inexistente) =="
+out="$(AI_USAGEBAR_BIN=/nonexistent/ai-usagebar bash "$PLUGIN")"
+assert_contains "barra estado setup" "⚪ setup" "$(bar_line "$out")"
+assert_contains "dica de install" "install.sh" "$out"
+
+echo
 echo "Resultado: $pass ok, $fail fail"
 [[ $fail -eq 0 ]]

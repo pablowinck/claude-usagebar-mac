@@ -13,6 +13,20 @@ RED_AT=80
 : "${JQ_BIN:=jq}"
 FORMAT='{session_pct};{weekly_pct};{sonnet_pct};{session_reset};{weekly_reset};{sonnet_reset};{extra_spent};{extra_limit}'
 
+# --- deps ---
+emit_setup() {
+  echo "⚪ setup"
+  echo "---"
+  echo "Dependências faltando (ai-usagebar / jq)"
+  echo "Rode o install.sh do projeto para instalar"
+  exit 0
+}
+
+command -v "$JQ_BIN" >/dev/null 2>&1 || emit_setup
+if [[ -z "${CLAUDE_USAGE_FIXTURE:-}" ]]; then
+  command -v "$AI_USAGEBAR_BIN" >/dev/null 2>&1 || emit_setup
+fi
+
 # --- fetch (fixture nos testes, motor real em produção) ---
 if [[ -n "${CLAUDE_USAGE_FIXTURE:-}" ]]; then
   json="$(cat "$CLAUDE_USAGE_FIXTURE" 2>/dev/null || true)"
