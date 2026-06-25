@@ -41,6 +41,11 @@ Depois de editar `claude-usage.5m.sh`, rode `./install.sh` de novo para atualiza
 na Plugin Folder, ou edite direto lá. Ajuste os thresholds de cor (`YELLOW_AT`/`RED_AT`)
 no topo do script.
 
+## Contribuindo
+
+PRs são bem-vindos. Veja [`CONTRIBUTING.md`](CONTRIBUTING.md) para o fluxo (TDD + shellcheck) e
+[`AGENTS.md`](AGENTS.md) para o contexto técnico mínimo que um agente de IA precisa antes de editar.
+
 ## Créditos e licença
 
 Este projeto é só a camada de menu bar (SwiftBar) sobre o
