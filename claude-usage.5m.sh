@@ -6,6 +6,9 @@
 # <swiftbar.hideAbout>true</swiftbar.hideAbout>
 set -uo pipefail
 
+# SwiftBar roda com o PATH mínimo do launchd; garante acesso ao motor (cargo) e brew bins.
+export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
 YELLOW_AT=50
 RED_AT=80
 : "${AI_USAGEBAR_BIN:=ai-usagebar}"
