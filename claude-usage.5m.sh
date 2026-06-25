@@ -81,7 +81,7 @@ echo "Semana (7d)   ${w_pct}%   reset ${w_res:-—}"
 if (( so_pct > 0 )) || [[ "${so_res:-—}" != "—" ]]; then
   echo "Sonnet (7d)   ${so_pct}%   reset ${so_res:-—}"
 fi
-# e_spent/e_limit já vêm com o símbolo de moeda do motor (ex.: $2206.91)
+# e_spent/e_limit já vêm com o símbolo de moeda do motor (ex.: $12.34)
 echo "Extra usage   ${e_spent:-—} / ${e_limit:-—}"
 echo "---"
 echo "Abrir TUI completa | bash=${tui} terminal=true"
