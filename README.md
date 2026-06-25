@@ -3,6 +3,8 @@
 Indicador na menu bar do macOS com o consumo do plano Claude — janela mais crítica
 (sessão 5h / semana 7d / Sonnet) com cor de severidade. Detalhe completo no dropdown.
 
+![Claude UsageBar na menu bar do macOS, mostrando a janela mais crítica e o dropdown com todas as janelas](docs/screenshot.png)
+
 Reusa o binário [`ai-usagebar`](https://github.com/akitaonrails/ai-usagebar) (AkitaOnRails, MIT)
 como motor: ele lê o token OAuth do Keychain, faz refresh e consulta o endpoint de uso da
 Anthropic, com cache anti-429 embutido. Este projeto é só a camada de menu bar por cima.
