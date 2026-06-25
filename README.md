@@ -38,3 +38,13 @@ extremo, sem-dados, deps-ausentes.
 Depois de editar `claude-usage.5m.sh`, rode `./install.sh` de novo para atualizar a cópia
 na Plugin Folder, ou edite direto lá. Ajuste os thresholds de cor (`YELLOW_AT`/`RED_AT`)
 no topo do script.
+
+## Créditos e licença
+
+Este projeto é só a camada de menu bar (SwiftBar) sobre o
+[`ai-usagebar`](https://github.com/akitaonrails/ai-usagebar) de
+[AkitaOnRails](https://github.com/akitaonrails) — é ele que faz o trabalho pesado: lê o token
+OAuth do Keychain, fala com a API de uso da Anthropic e calcula a utilização por janela.
+Todo o crédito do motor é dele. O `ai-usagebar` é MIT.
+
+Este repositório (plugin + instalador) é distribuído sob a licença MIT — veja [`LICENSE`](LICENSE).
