@@ -42,6 +42,8 @@ assert_contains "dropdown sessao"  "Sessão (5h)   62%"  "$out"
 assert_contains "dropdown semana"  "Semana (7d)   18%"  "$out"
 assert_absent   "sem linha Sonnet quando ausente" "Sonnet (7d)" "$out"
 assert_contains "dropdown reset sessao" "1h 30m" "$out"
+assert_contains "extra usage sem cifrao duplicado" "Extra usage   \$0.00 / \$0.00" "$out"
+assert_absent   "sem markup pango residual" "span" "$out"
 assert_contains "acao TUI"     "Abrir TUI completa" "$out"
 assert_contains "acao refresh" "Refresh agora"      "$out"
 
