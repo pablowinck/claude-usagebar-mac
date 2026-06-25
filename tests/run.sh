@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Harness de caixa-preta: roda o plugin com fixtures e checa substrings na saída.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 PLUGIN="./claude-usage.5m.sh"
 
 pass=0
 fail=0
+
+_dump() { printf '%s\n' "      ${1//$'\n'/$'\n      '}"; }  # imprime indentado p/ debug
 
 assert_contains() { # $1 desc, $2 substring esperada, $3 saída
   if grep -qF -- "$2" <<<"$3"; then
@@ -14,7 +16,7 @@ assert_contains() { # $1 desc, $2 substring esperada, $3 saída
   else
     echo "  FAIL: $1"
     echo "    esperado conter: [$2]"
-    echo "    saída:"; sed 's/^/      /' <<<"$3"
+    echo "    saída:"; _dump "$3"
     fail=$((fail + 1))
   fi
 }
@@ -23,7 +25,7 @@ assert_absent() { # $1 desc, $2 substring proibida, $3 saída
   if grep -qF -- "$2" <<<"$3"; then
     echo "  FAIL: $1"
     echo "    não deveria conter: [$2]"
-    echo "    saída:"; sed 's/^/      /' <<<"$3"
+    echo "    saída:"; _dump "$3"
     fail=$((fail + 1))
   else
     echo "  ok: $1"
