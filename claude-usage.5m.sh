@@ -22,6 +22,16 @@ fi
 
 text="$(printf '%s' "$json" | "$JQ_BIN" -r '.text // empty' 2>/dev/null || true)"
 
+if [[ -z "$text" ]]; then
+  echo "⚪ –"
+  echo "---"
+  echo "Sem dados de uso"
+  echo "Faça login no Claude Code (rode: claude) e tente de novo"
+  echo "---"
+  echo "Refresh agora | refresh=true"
+  exit 0
+fi
+
 # --- parse ---
 IFS=';' read -r s_pct w_pct so_pct s_res w_res so_res e_spent e_limit <<<"$text"
 

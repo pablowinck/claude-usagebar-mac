@@ -56,5 +56,11 @@ assert_contains "barra mostra 5h 100% vermelho" "🔴 5h 100%" "$(bar_line "$out
 assert_contains "extra usage formatado" "\$1.50 / \$5.00" "$out"
 
 echo
+echo "== caso sem dados (text vazio) =="
+out="$(CLAUDE_USAGE_FIXTURE=tests/fixtures/nodata.json bash "$PLUGIN")"
+assert_contains "barra estado neutro" "⚪ –" "$(bar_line "$out")"
+assert_contains "dica de login" "Faça login no Claude Code" "$out"
+
+echo
 echo "Resultado: $pass ok, $fail fail"
 [[ $fail -eq 0 ]]
