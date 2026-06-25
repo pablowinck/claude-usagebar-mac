@@ -46,7 +46,9 @@ echo "${emoji} ${crit_label} ${crit_pct}%"
 echo "---"
 echo "Sessão (5h)   ${s_pct}%   reset ${s_res:-—}"
 echo "Semana (7d)   ${w_pct}%   reset ${w_res:-—}"
-echo "Sonnet (7d)   ${so_pct}%   reset ${so_res:-—}"
+if (( so_pct > 0 )) || [[ "${so_res:-—}" != "—" ]]; then
+  echo "Sonnet (7d)   ${so_pct}%   reset ${so_res:-—}"
+fi
 echo "Extra usage   \$${e_spent:-0.00} / \$${e_limit:-0.00}"
 echo "---"
 echo "Abrir TUI completa | bash=${tui} terminal=true"
