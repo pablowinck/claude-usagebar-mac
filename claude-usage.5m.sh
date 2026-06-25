@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# <xbar.title>Claude UsageBar</xbar.title>
+# <xbar.desc>Consumo do plano Claude na menu bar via ai-usagebar</xbar.desc>
+# <xbar.author>Pablo Winter</xbar.author>
+# <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
+# <swiftbar.hideAbout>true</swiftbar.hideAbout>
+set -uo pipefail
+
+YELLOW_AT=50
+RED_AT=80
+: "${AI_USAGEBAR_BIN:=ai-usagebar}"
+: "${AI_USAGEBAR_TUI_BIN:=ai-usagebar-tui}"
+: "${JQ_BIN:=jq}"
+FORMAT='{session_pct};{weekly_pct};{sonnet_pct};{session_reset};{weekly_reset};{sonnet_reset};{extra_spent};{extra_limit}'
+
+# --- fetch (fixture nos testes, motor real em produção) ---
+if [[ -n "${CLAUDE_USAGE_FIXTURE:-}" ]]; then
+  json="$(cat "$CLAUDE_USAGE_FIXTURE" 2>/dev/null || true)"
+else
+  json="$("$AI_USAGEBAR_BIN" --vendor anthropic --json --format "$FORMAT" 2>/dev/null || true)"
+fi
+
+text="$(printf '%s' "$json" | "$JQ_BIN" -r '.text // empty' 2>/dev/null || true)"
+
+# --- parse ---
+IFS=';' read -r s_pct w_pct so_pct s_res w_res so_res e_spent e_limit <<<"$text"
+
+is_int() { [[ "${1:-}" =~ ^[0-9]+$ ]]; }
+is_int "$s_pct"  || s_pct=0
+is_int "$w_pct"  || w_pct=0
+is_int "$so_pct" || so_pct=0
+
+# --- janela mais crítica ---
+crit_label="5h"; crit_pct=$s_pct
+if (( w_pct  > crit_pct )); then crit_label="7d";     crit_pct=$w_pct;  fi
+if (( so_pct > crit_pct )); then crit_label="Sonnet"; crit_pct=$so_pct; fi
+
+if   (( crit_pct >= RED_AT ));    then emoji="🔴"
+elif (( crit_pct >= YELLOW_AT )); then emoji="🟡"
+else emoji="🟢"; fi
+
+tui="$(command -v "$AI_USAGEBAR_TUI_BIN" 2>/dev/null || echo "$AI_USAGEBAR_TUI_BIN")"
+
+# --- render SwiftBar ---
+echo "${emoji} ${crit_label} ${crit_pct}%"
+echo "---"
+echo "Sessão (5h)   ${s_pct}%   reset ${s_res:-—}"
+echo "Semana (7d)   ${w_pct}%   reset ${w_res:-—}"
+echo "Sonnet (7d)   ${so_pct}%   reset ${so_res:-—}"
+echo "Extra usage   \$${e_spent:-0.00} / \$${e_limit:-0.00}"
+echo "---"
+echo "Abrir TUI completa | bash=${tui} terminal=true"
+echo "Refresh agora | refresh=true"
