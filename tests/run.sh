@@ -43,5 +43,17 @@ assert_contains "acao TUI"     "Abrir TUI completa" "$out"
 assert_contains "acao refresh" "Refresh agora"      "$out"
 
 echo
+echo "== caso weekly vence (45, verde) =="
+out="$(CLAUDE_USAGE_FIXTURE=tests/fixtures/weekly_green.json bash "$PLUGIN")"
+assert_contains "barra mostra 7d 45% verde" "🟢 7d 45%" "$(bar_line "$out")"
+assert_contains "sonnet aparece" "Sonnet (7d)   12%" "$out"
+
+echo
+echo "== caso extremo (100, vermelho) =="
+out="$(CLAUDE_USAGE_FIXTURE=tests/fixtures/critical.json bash "$PLUGIN")"
+assert_contains "barra mostra 5h 100% vermelho" "🔴 5h 100%" "$(bar_line "$out")"
+assert_contains "extra usage formatado" "\$1.50 / \$5.00" "$out"
+
+echo
 echo "Resultado: $pass ok, $fail fail"
 [[ $fail -eq 0 ]]
