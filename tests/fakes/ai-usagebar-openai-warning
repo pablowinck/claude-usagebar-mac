@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -uo pipefail
+expected='{oai_session_pct};{oai_weekly_pct};{oai_session_reset};{oai_weekly_reset};{oai_credit_balance}'
+[[ $# -eq 5 ]] || exit 2
+[[ "${1:-}" == --vendor && "${2:-}" == openai && "${3:-}" == --json && "${4:-}" == --format && "${5:-}" == "$expected" ]] || exit 2
+printf '%s\n' "{\"text\":\"⚠\",\"tooltip\":\"tdd-sentinel cookie token authorization telemetry\",\"class\":\"critical\"}"
+printf '%s\n' 'tdd-sentinel' >&2

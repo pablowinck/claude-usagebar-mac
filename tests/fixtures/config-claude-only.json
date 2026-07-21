@@ -1,0 +1,5 @@
+{
+  "providers": {
+    "claude": {"enabled": false, "order": 1}
+  }
+}

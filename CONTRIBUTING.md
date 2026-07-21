@@ -1,77 +1,99 @@
 # Contribuindo
 
-Obrigado pelo interesse! Este projeto é pequeno e de propósito único: a camada de menu bar
-(SwiftBar) sobre o [`ai-usagebar`](https://github.com/akitaonrails/ai-usagebar). Mantê-lo
-simples é uma feature.
+`usagebar-mac` é uma camada Bash/SwiftBar sobre `ai-usagebar`. O cálculo e a autenticação
+pertencem ao motor; este repositório integra, normaliza e renderiza dois providers
+independentes.
 
-## Escopo — o que pertence aqui (e o que não)
+## Arquitetura
 
-- **Pertence:** o plugin SwiftBar (`claude-usage.5m.sh`), o instalador (`install.sh`), os testes
-  e a documentação.
-- **Não pertence:** mudanças em como o uso é obtido/calculado. Isso é trabalho do **motor**
-  (`ai-usagebar`, em Rust). Se o ideal seria o motor expor os números de outro jeito
-  (ex.: um JSON cru sem markup), abra um PR/issue **no repositório do Akita**, não aqui.
+- `usagebar-core.sh` recebe `--provider` e coordena uma única seleção.
+- `usagebar-claude.5m.sh` e `usagebar-openai-codex.5m.sh` são fontes de wrappers versionadas;
+  o instalador gera launchers estáveis no plugin root.
+- `lib/providers/common.sh` contém primitivas compartilhadas de parsing.
+- `lib/providers/claude.sh` e `lib/providers/openai-codex.sh` são adaptadores específicos.
+- `lib/aggregate.sh` valida o contrato e isola falhas; `lib/render.sh` renderiza uma barra.
+- `install.sh` cria releases imutáveis, `current` e promove o runtime transacionalmente.
+- O core e o renderizador recebem um provider isolado, não um array de providers.
+- O cabeçalho não usa logo nem `templateImage`: mostra emoji colorido, janela crítica e percentual usado, como `🟢 7d 39%`, `🟡 5h 63%` e `🔴 5h 85%`.
 
-## Pré-requisitos de desenvolvimento
+Os `usagebar-*.5m.sh` do repositório são fontes de wrappers versionadas; o instalador gera
+launchers estáveis no plugin root.
 
-- `bash` e `jq` (já vêm no macOS / via Homebrew).
-- `shellcheck` (`brew install shellcheck`) — o lint é obrigatório.
-- Opcional, só para testar contra dados reais: Rust + `ai-usagebar`
-  (`cargo install --git https://github.com/akitaonrails/ai-usagebar`).
+Um **provider** é Claude, OpenAI/Codex ou Antigravity. O **filename** define a posição da
+barra. O **plugin root** é a pasta observada pelo SwiftBar; o **launcher estável** fica ali
+e chama a **wrapper versionada** na release ativa. O **manifest** lista hashes e permissões;
+promover por **rename atômico** troca `current` sem editar launchers.
 
-## Rodando os testes
+## Contrato JSON normalizado
 
-A suíte é de caixa-preta e **não acessa a rede** — ela injeta JSON de exemplo no plugin:
+Este contrato JSON normalizado é a fronteira entre adaptadores e renderização.
+
+Cada execução retorna um objeto provider isolado, sem array `providers`:
+
+```json
+{
+  "id": "claude",
+  "name": "Claude",
+  "enabled": true,
+  "status": "ok",
+  "icon": "assets/icons/claude.png",
+  "windows": [
+    { "id": "session", "label": "5h", "percent_used": 10, "reset": "2h 08m", "source": "ai-usagebar" },
+    { "id": "weekly", "label": "7d", "percent_used": 5, "reset": "2d", "source": "ai-usagebar" },
+    { "id": "sonnet", "label": "Sonnet", "percent_used": 0, "reset": "—", "source": "ai-usagebar" }
+  ],
+  "critical": { "window_id": "session", "percent_used": 10 },
+  "extra": { "spent": "$1.50", "limit": "$5.00" },
+  "error": null
+}
+```
+
+`percent_used` é consumo de 0 a 100; erro tem `windows: []`, `critical: null` e mensagem
+segura. OpenAI/Codex é experimental, usa cinco campos próprios, OAuth local e
+`extra.credit_balance`. Antigravity é futuro e permanece desabilitado. Claude aceita reset
+de duração ou `—`; `now` é inválido para Claude.
+OpenAI/Codex usa exatamente `oai_session_pct`, `oai_weekly_pct`, `oai_session_reset`,
+`oai_weekly_reset` e `oai_credit_balance`.
+Extras Claude podem estar ausentes e viram `null` ou são omitidos no menu. OpenAI/Codex
+converte `n/a` em `null`; moeda formatada é preservada e número não-negativo bruto, como
+`0`, permanece `0` sem inventar símbolo.
+OpenAI/Codex aceita `null` para `n/a`, string monetária válida ou número decimal não-negativo
+limitado a 15 dígitos inteiros e 4 casas; `0` permanece `0` sem símbolo inventado.
+Nenhum contrato contém cookies, tokens, credenciais ou telemetria.
+
+## Fixtures, fakes e TDD
+
+Fixtures vivem em `tests/fixtures/`; fakes nomeados vivem em `tests/fakes/`. Antes de
+implementar uma mudança:
+
+1. escreva fixture e assert em `tests/run.sh`;
+2. execute `bash tests/run.sh` e confirme RED;
+3. implemente o mínimo e confirme GREEN;
+4. execute shellcheck e o teste completo.
+
+Pontos de injeção: `CLAUDE_USAGE_FIXTURE`, `OPENAI_CODEX_FIXTURE`,
+`AI_USAGEBAR_OPENAI_BIN`, `USAGEBAR_CONFIG` e `SWIFTBAR_PLUGIN_DIR`.
+
+OpenAI/Codex é experimental; Antigravity é futuro e permanece desabilitado. O arquivo de
+configuração é `config.json`. Escolher Antigravity persiste `enabled: false` e gera aviso
+sem criar consulta ou item SwiftBar.
+
+Comandos obrigatórios:
 
 ```bash
 bash tests/run.sh
+shellcheck usagebar-core.sh usagebar-claude.5m.sh usagebar-openai-codex.5m.sh install.sh \
+  lib/config.sh lib/aggregate.sh lib/render.sh lib/providers/common.sh \
+  lib/providers/claude.sh lib/providers/openai-codex.sh tests/run.sh \
+  tests/fakes/ai-usagebar-openai-ok tests/fakes/ai-usagebar-openai-warning \
+  tests/fakes/ai-usagebar-openai-missing tests/fakes/ai-usagebar-counting
 ```
 
-Cada cenário vive em `tests/fixtures/*.json` e é injetado via `CLAUDE_USAGE_FIXTURE`. Os
-binários externos são resolvidos por `AI_USAGEBAR_BIN` / `JQ_BIN`, então dá para simular
-"motor ausente" sem desinstalar nada.
+Os `usagebar-*.5m.sh` do repositório são fontes de wrappers versionadas; o instalador gera
+launchers estáveis no plugin root. Os testes não usam rede, Keychain ou OAuth real. Preserve parsing Pango, mensagens seguras,
+assets PNG locais e a promoção atômica de releases. O cabeçalho não usa logo nem `templateImage`:
+mostra emoji colorido, janela crítica e percentual usado, como `🟢 7d 39%`, `🟡 5h 63%` e
+`🔴 5h 85%`. Thresholds: verde <50%; amarelo 50–79%; vermelho >=80%.
 
-Antes de abrir PR:
-
-```bash
-bash tests/run.sh                          # deve terminar com "0 fail"
-shellcheck claude-usage.5m.sh install.sh tests/run.sh   # deve sair limpo
-```
-
-## Fluxo de mudança (TDD)
-
-Toda mudança de comportamento começa por um teste:
-
-1. Adicione/edite um fixture em `tests/fixtures/` representando a entrada real.
-2. Adicione o `assert_contains` / `assert_absent` correspondente em `tests/run.sh`.
-3. Rode `bash tests/run.sh` e **veja falhar** (RED).
-4. Implemente o mínimo em `claude-usage.5m.sh` para passar (GREEN).
-5. Rode os testes e o shellcheck.
-
-Bug fix ganha teste de regressão. Se você descobriu o caso validando contra dados reais,
-traduza-o num fixture — foi assim que pegamos o markup Pango e o cifrão duplicado.
-
-## Testando contra dados reais
-
-```bash
-export PATH="$HOME/.cargo/bin:$PATH"
-bash claude-usage.5m.sh            # roda o motor de verdade (precisa de login no Claude Code)
-```
-
-Sem token no Keychain a barra mostra `⚪ –`; sem o motor/jq, `⚪ setup`. Esses estados
-degradados são intencionais — não os quebre.
-
-## Estilo
-
-- Bash com `set -uo pipefail`. Funções curtas e com um propósito.
-- Sem novas dependências além de `bash`, `jq`, `sed` e coreutils — a graça é ser leve.
-- Thresholds de cor e nomes de binário ficam em variáveis no topo do script; não espalhe.
-- `shellcheck` limpo (use `# shellcheck disable=SCxxxx` só com justificativa em comentário).
-
-## Commits e PR
-
-- Título no formato `<tipo>: <descrição curta>` — `feat`, `fix`, `test`, `docs`, `chore`, `style`.
-- Cada commit deve passar os testes e o shellcheck.
-- No PR, descreva o cenário coberto e cole a saída de `tests/run.sh`.
-
-Para o contexto técnico que um agente de IA precisa antes de editar, veja [`AGENTS.md`](AGENTS.md).
+Se o motor estiver ausente, o instalador o instala na revisão SHA pinada; se já estiver
+instalado, reutiliza-o sem verificar a versão.
