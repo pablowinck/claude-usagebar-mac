@@ -1,77 +1,87 @@
 # AGENTS.md — contexto para agentes de IA
 
-Contexto mínimo para um LLM contribuir com segurança neste repositório. Leia isto antes de editar.
+`usagebar-mac` é uma integração Bash/SwiftBar sem build nem servidor. O motor
+`ai-usagebar` lê OAuth local, consulta o provider e calcula o uso; este repositório não lê
+tokens, cookies, perfis de navegador nem faz scraping.
 
-## O que é
-
-Camada de menu bar do macOS (SwiftBar) sobre o binário `ai-usagebar` (AkitaOnRails, Rust, MIT).
-**Não há build, não há servidor, não há código de aplicação.** O motor faz o trabalho pesado
-(lê o token OAuth do Keychain, fala com a API da Anthropic, calcula o uso por janela); este
-repo só formata a saída dele para a menu bar.
-
-## Mapa de arquivos
+## Mapa atual
 
 | Arquivo | Papel |
 |---|---|
-| `claude-usage.5m.sh` | O plugin SwiftBar — **toda a lógica vive aqui**. `5m` no nome = refresh de 5 min. |
-| `install.sh` | Instalador idempotente (Rust + motor + jq + SwiftBar + copia o plugin). |
-| `tests/run.sh` | Harness de testes de caixa-preta (sem rede). |
-| `tests/fixtures/*.json` | Entradas de exemplo injetadas nos testes. |
+| `usagebar-core.sh` | Core compartilhado, seleção `--provider` e runtime ativo. |
+| `usagebar-claude.5m.sh` | Fonte da wrapper versionada de Claude. |
+| `usagebar-openai-codex.5m.sh` | Fonte da wrapper versionada de OpenAI/Codex. |
+| `lib/providers/common.sh` | Primitivas de parsing compartilhadas. |
+| `lib/providers/claude.sh` | Adapter Claude e oito campos com Pango. |
+| `lib/providers/openai-codex.sh` | Adapter OpenAI experimental e cinco campos. |
+| `lib/aggregate.sh` | Contrato normalizado e isolamento de falhas. |
+| `lib/render.sh` | Cabeçalho/menu de um provider, emoji de severidade e detalhes. |
+| `install.sh` | Releases, manifests, `current`, promoção e retenção. |
+| `tests/run.sh` | Harness offline, fixtures, fakes e asserts. |
 
-## Contrato do motor (o ponto que mais derruba contribuição)
+O runtime documentado inclui `usagebar-core.sh`, `usagebar-claude.5m.sh`,
+`usagebar-openai-codex.5m.sh`, `lib/providers/common.sh`, `lib/aggregate.sh`,
+`lib/render.sh` e `install.sh`.
 
-Invocação usada pelo plugin:
+Os `usagebar-*.5m.sh` do repositório são fontes de wrappers versionadas; launchers estáveis
+são gerados pelo instalador no plugin root.
 
-```
-ai-usagebar --vendor anthropic --json \
-  --format "{session_pct};{weekly_pct};{sonnet_pct};{session_reset};{weekly_reset};{sonnet_reset};{extra_spent};{extra_limit}"
-```
+O plugin root mantém launchers mínimos; releases ficam em `usagebar-mac/releases/<id>` e o
+symlink `current` aponta para a release ativa. Os launchers chamam wrappers versionadas sob
+`usagebar-mac/current`; o instalador troca somente `current` por rename atômico e fixa
+`ai-usagebar` sem alterar os launchers; SHA pinado só é usado quando o motor está ausente.
 
-Saída — JSON do Waybar, **uma linha**:
+## Contratos, parsing e segurança
 
-```json
-{"text":"<span foreground='#e5c07b'>44;57;7;2h 08m;4h 28m;4h 28m;$2206.91;$3000.00</span>","tooltip":"<pango...>","class":"mid"}
-```
+Claude chama `ai-usagebar --vendor anthropic --json` e recebe oito campos em `.text`.
+O texto vem envolvido em markup Pango; remova as tags antes de separar por `;`. Não use
+`tooltip` para parsing. OpenAI/Codex usa `ai-usagebar --vendor openai`, OAuth local do
+Codex e cinco campos; `tooltip`, `class` e stderr não são confiáveis. Exit 0 com texto
+vazio, `⚠` ou `Loading` ainda é erro.
+OpenAI/Codex usa exatamente `oai_session_pct`, `oai_weekly_pct`, `oai_session_reset`,
+`oai_weekly_reset` e `oai_credit_balance`.
+Extras Claude podem estar ausentes e viram `null` ou são omitidos no menu. OpenAI/Codex
+converte `n/a` em `null`; moeda formatada é preservada e número não-negativo bruto, como
+`0`, permanece `0` sem inventar símbolo.
+OpenAI/Codex aceita `null` para `n/a`, string monetária válida ou número decimal não-negativo
+limitado a 15 dígitos inteiros e 4 casas; `0` permanece `0` sem símbolo inventado.
 
-Fatos não-óbvios (todos descobertos validando com dados reais — respeite-os):
+O SwiftBar roda com PATH mínimo. Preserve o PATH que inclui:
 
-1. **O campo `text` vem ENVELOPADO em markup Pango** (`<span foreground='...'>...</span>`).
-   É obrigatório remover as tags antes de parsear (`sed 's/<[^>]*>//g'`). Esquecer disso faz o
-   primeiro campo virar `<span ...>44` e o `session_pct` ser lido como 0.
-2. Os 8 campos vêm separados por `;`. Percentuais são **inteiros puros** (`44`), `0` quando a
-   janela não existe. Resets são **countdown relativo** (`2h 08m`), `—` quando ausente.
-3. `extra_spent` / `extra_limit` **já vêm com o símbolo `$`** — não adicione outro.
-4. `class` ∈ `low|mid|high|critical` (severidade do motor; hoje usamos a cor derivada do
-   percentual, não esse campo).
-5. O endpoint de uso da Anthropic é rate-limitado (429). O motor tem cache próprio; **não**
-   faça o plugin chamar o motor em loop apertado.
+`$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin`
 
-## Como o plugin trata as variáveis (para testar sem rede)
+PNG local é asset transparente e monocromático; não é enviado como `templateImage` nem usado
+como logo no cabeçalho. Nunca
+registre tokens, cookies, URLs privadas, telemetria ou credenciais.
 
-- `CLAUDE_USAGE_FIXTURE=<arquivo.json>` → o plugin lê esse arquivo em vez de chamar o motor.
-- `AI_USAGEBAR_BIN` / `AI_USAGEBAR_TUI_BIN` / `JQ_BIN` → caminhos dos binários (default: nomes no PATH).
-  Apontar `AI_USAGEBAR_BIN` para um caminho inexistente simula "motor ausente" (estado `⚪ setup`).
-- O plugin prepende `~/.cargo/bin:/opt/homebrew/bin:/usr/local/bin` ao `PATH` porque o SwiftBar
-  roda com o PATH mínimo do launchd e não acharia o motor (instalado pelo cargo). Não remova isso.
+Se o motor estiver ausente, o instalador o instala na revisão SHA pinada; se já estiver
+instalado, reutiliza-o sem verificar a versão.
 
-## Estados (não quebre)
+## Regras e comandos
 
-- Normal: `🟢/🟡/🔴 <janela> <pct>%` na barra + dropdown com todas as janelas, extra-usage e ações.
-- `⚪ –` — sem dados (text vazio após limpar markup; ex.: sem token no Keychain).
-- `⚪ setup` — falta `ai-usagebar` ou `jq`.
+Use TDD: fixture + assert antes da implementação, veja RED, depois GREEN. `s/s/n` é apenas
+um exemplo de respostas independentes para Claude, OpenAI/Codex e Antigravity; não é uma
+sequência fixa. `order` é determinística 1/2/3. Wrappers desabilitadas imprimem saída vazia.
+Não altere o cálculo no plugin.
 
-## Regras para mudanças
+Escolher Antigravity persiste `enabled: false` e gera aviso sem criar consulta ou item SwiftBar.
 
-1. **TDD obrigatório:** fixture + assert em `tests/run.sh` ANTES da implementação. Veja falhar, então corrija.
-2. `bash tests/run.sh` deve terminar com `0 fail` e `shellcheck claude-usage.5m.sh install.sh tests/run.sh` deve sair limpo.
-3. Sem dependências novas (só `bash`/`jq`/`sed`/coreutils). Funções curtas; constantes no topo.
-4. Mudanças no **cálculo/obtenção** do uso não vão aqui — vão no repo do motor (`ai-usagebar`).
-5. Commit: `<tipo>: <descrição>` (`feat`/`fix`/`test`/`docs`/`chore`/`style`).
-
-## Comandos rápidos
+Provider identifica o adaptador solicitado; filename define a posição. O cabeçalho mostra emoji
+colorido, janela crítica e percentual usado, sem logo ou `templateImage`; por exemplo `🟢 7d 39%`,
+`🟡 5h 63%` e `🔴 5h 85%`. Plugin root é a pasta
+do SwiftBar, launcher estável é o script mínimo instalado ali e wrapper versionada é o script
+dentro da release ativa. Manifest registra hashes/permissões; promover por rename atômico
+troca `current`. Thresholds: verde <50%; amarelo 50–79%; vermelho >=80%.
 
 ```bash
-bash tests/run.sh                                                   # testes (offline)
-shellcheck claude-usage.5m.sh install.sh tests/run.sh              # lint
-PATH="$HOME/.cargo/bin:$PATH" bash claude-usage.5m.sh              # rodada real
+bash tests/run.sh
+shellcheck usagebar-core.sh usagebar-claude.5m.sh usagebar-openai-codex.5m.sh install.sh \
+  lib/config.sh lib/aggregate.sh lib/render.sh lib/providers/common.sh \
+  lib/providers/claude.sh lib/providers/openai-codex.sh tests/run.sh \
+  tests/fakes/ai-usagebar-openai-ok tests/fakes/ai-usagebar-openai-warning \
+  tests/fakes/ai-usagebar-openai-missing tests/fakes/ai-usagebar-counting
+PATH="$HOME/.cargo/bin:$PATH" bash usagebar-claude.5m.sh
 ```
+
+Instalações devem manter configuração `0600`, executáveis `0755`, demais arquivos `0644`,
+manifest determinístico e rollback funcional quando uma promoção falhar.

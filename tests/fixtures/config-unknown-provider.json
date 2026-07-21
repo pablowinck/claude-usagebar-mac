@@ -1,0 +1,7 @@
+{
+  "providers": {
+    "claude": {"enabled": true, "order": 1},
+    "secret-provider": {"enabled": true, "order": 2},
+    "antigravity": {"enabled": true, "order": 3}
+  }
+}

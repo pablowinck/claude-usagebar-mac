@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+printf '%s\n' "$*" >>"$COUNT_FILE"
+if [[ "$1" == --vendor && "$2" == anthropic ]]; then
+  cat -- "$CLAUDE_COUNT_FIXTURE"
+else
+  cat -- "$OPENAI_COUNT_FIXTURE"
+fi

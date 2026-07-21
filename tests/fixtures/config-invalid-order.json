@@ -1,0 +1,6 @@
+{
+  "providers": {
+    "claude": {"enabled": true, "order": 1},
+    "openai-codex": {"enabled": true, "order": 1}
+  }
+}
